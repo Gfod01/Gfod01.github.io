@@ -282,7 +282,77 @@
                         </div>
                     </div>
 
-                                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10">
+                    <!-- Submit Button -->
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-medium py-3 px-4 rounded-xl shadow-md shadow-indigo-200 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span>บันทึกชั่วโมง OT</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- 3. OT History Table + Month Filter + Export CSV (7 Columns on Desktop) -->
+            <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+                <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+                            <i data-lucide="history" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-semibold text-slate-900 text-base">ประวัติการทำ OT</h3>
+                            <p class="text-xs text-slate-500">เลือกดูรายเดือนหรือดาวน์โหลดไฟล์สรุปส่ง HR</p>
+                        </div>
+                    </div>
+
+                    <!-- Month Filter & Export CSV Controls -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Month Picker + All Toggle -->
+                        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+                            <input type="month" id="month-filter" onchange="handleMonthFilterChange()" class="bg-white text-xs font-medium text-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+                            <button type="button" id="btn-show-all" onclick="toggleShowAllMonths()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all ml-1 cursor-pointer">
+                                ทั้งหมด
+                            </button>
+                        </div>
+
+                        <!-- Export CSV Button -->
+                        <button type="button" onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer" title="ดาวน์โหลดไฟล์ CSV รองรับภาษาไทยใน Excel">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span>Export CSV</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Responsive Table Wrapper -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-3.5 px-4">วันที่ / เวลา</th>
+                                <th class="py-3.5 px-3 text-center">ชม. / เรท</th>
+                                <th class="py-3.5 px-3 text-right">ยอดเงิน (บาท)</th>
+                                <th class="py-3.5 px-4">รายละเอียด / หมายเหตุ</th>
+                                <th class="py-3.5 px-4 text-right">ลบ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ot-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Rows rendered dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State (Hidden when data exists) -->
+                <div id="empty-state" class="hidden py-12 px-4 text-center">
+                    <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                        <i data-lucide="calendar-off" class="w-6 h-6"></i>
+                    </div>
+                    <h4 class="text-sm font-medium text-slate-900">ไม่มีรายการบันทึก OT ในช่วงเวลานี้</h4>
+                    <p class="text-xs text-slate-500 mt-1">ลองเลือกดูเดือนอื่น กดปุ่ม "ทั้งหมด" หรือเพิ่มรายการใหม่จากฟอร์มด้านซ้าย</p>
+                </div>
+            </section>
+        </div>
+
+        <!-- 4. AI Prompts Section for Further Development -->
+        <section class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg border border-indigo-500/20">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10">
                 <div class="flex items-start sm:items-center gap-3.5">
                     <div class="w-11 h-11 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 flex-shrink-0">
                         <i data-lucide="sparkles" class="w-6 h-6"></i>
