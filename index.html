@@ -3,32 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OTFlow Personal - ระบบบันทึกและคำนวณค่าล่วงเวลาส่วนตัว</title>
+    <title>OTFlow Personal - ระบบบันทึกและคำนวณค่าล่วงเวลารายวัน (วิก 15 / สิ้นเดือน)</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Prompt & Inter -->
+    <!-- Google Fonts: Prompt, Sarabun & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
     
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Prompt', 'Inter', 'sans-serif'],
-                        mono: ['Inter', 'monospace'],
-                    },
-                    colors: {
-                        brand: {
-                            50: '#eef2ff',
-                            100: '#e0e7ff',
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
-                        }
+                        sans: ['Prompt', 'Sarabun', 'Plus Jakarta Sans', 'sans-serif'],
+                        mono: ['Plus Jakarta Sans', 'monospace'],
                     }
                 }
             }
@@ -37,73 +26,129 @@
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-700">
 
-    <!-- Toast Notification -->
-    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-4 left-4 sm:left-auto sm:right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- Top Navigation Bar -->
-    <nav class="bg-white border-b border-slate-200/80 sticky top-0 z-30 backdrop-blur-md bg-white/90">
+    <!-- Custom Confirm Modal (แทน confirm() เพื่อรองรับทุกเบราว์เซอร์และ iFrame) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-xl border border-slate-200">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                </div>
+                <h3 id="confirm-title" class="font-bold text-slate-900 text-base">ยืนยันการทำรายการ</h3>
+            </div>
+            <p id="confirm-message" class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-5">คุณต้องการดำเนินการต่อใช่หรือไม่?</p>
+            <div class="flex justify-end gap-2.5">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
+                    ยกเลิก
+                </button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition-colors cursor-pointer">
+                    ยืนยัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Navigation Bar (Inline SVG + Responsive ไม่ตกบรรทัด) -->
+    <nav class="bg-white/95 border-b border-slate-200/80 sticky top-0 z-30 backdrop-blur-md">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
             <div class="flex justify-between h-14 sm:h-16 items-center gap-2">
-                <!-- Logo & Personal Badge (จัดให้ป้ายไม่ตกบรรทัดบนมือถือ) -->
+                <!-- Logo & Personal Badge -->
                 <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                     <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-200 flex-shrink-0">
-                        <i data-lucide="clock" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                        <!-- Clock SVG -->
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                     </div>
                     <div class="min-w-0">
                         <div class="flex items-center gap-1.5 sm:gap-2">
                             <span class="font-bold text-base sm:text-lg tracking-tight text-slate-900 whitespace-nowrap">OT<span class="text-indigo-600">Flow</span></span>
                             <span class="text-[10px] sm:text-xs font-semibold bg-indigo-50 text-indigo-600 border border-indigo-200/80 px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0">Personal Edition</span>
                         </div>
-                        <p class="text-[11px] text-slate-500 -mt-0.5 hidden sm:block truncate">ระบบบันทึกและคำนวณค่าล่วงเวลาส่วนตัว</p>
+                        <p class="text-[11px] text-slate-500 -mt-0.5 hidden sm:block truncate">บันทึก OT รายวัน • ตัดรอบวิกวันที่ 15 และสิ้นเดือน</p>
                     </div>
                 </div>
 
-                <!-- Right Actions: Salary Quick Config & Reset -->
-                <div class="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
-                    <!-- Quick Base Salary Pill -->
-                    <button type="button" onclick="toggleSalaryBox()" class="flex items-center gap-1.5 sm:gap-2 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200/80 transition-colors text-xs font-medium cursor-pointer whitespace-nowrap" title="คลิกเพื่อปรับฐานเงินเดือน">
-                        <i data-lucide="banknote" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 flex-shrink-0"></i>
-                        <span class="hidden md:inline">ฐานเงินเดือน:</span>
-                        <span id="nav-salary-display" class="font-bold text-slate-900">฿25,000</span>
-                        <i data-lucide="pencil" class="w-3 h-3 text-slate-400 flex-shrink-0"></i>
+                <!-- Right Actions: Daily Wage Quick Config & Clear All -->
+                <div class="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+                    <!-- Quick Daily Wage Pill -->
+                    <button type="button" onclick="toggleWageBox()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200/80 transition-colors text-xs font-medium cursor-pointer whitespace-nowrap" title="คลิกเพื่อแก้ไขค่าแรงรายวัน">
+                        <!-- Banknote SVG -->
+                        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+                        <span class="hidden md:inline">ค่าแรงรายวัน:</span>
+                        <span id="nav-wage-display" class="font-bold text-slate-900">฿400/วัน</span>
+                        <!-- Pencil SVG -->
+                        <svg class="w-3 h-3 text-slate-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
                     </button>
 
-                    <!-- Reset Demo Data Button -->
-                    <button type="button" onclick="resetDemoData()" class="text-xs text-slate-500 hover:text-indigo-600 flex items-center gap-1 p-2 sm:px-2.5 sm:py-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap flex-shrink-0" title="รีเซ็ตข้อมูลตัวอย่าง">
-                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                        <span class="hidden md:inline">รีเซ็ตตัวอย่าง</span>
+                    <!-- Clear All Data Button -->
+                    <button type="button" onclick="confirmClearAllData()" class="text-xs text-slate-500 hover:text-rose-600 flex items-center gap-1 p-2 sm:px-2.5 sm:py-1.5 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer whitespace-nowrap flex-shrink-0" title="ล้างข้อมูลทั้งหมดเป็น 0">
+                        <!-- Trash SVG -->
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                        <span class="hidden md:inline">ล้างข้อมูล</span>
                     </button>
                 </div>
             </div>
         </div>
     </nav>
 
-    <!-- Main Container (เพิ่ม pb-14 เพื่อเว้นระยะด้านล่างเผื่อแถบ/ไอคอนของ Google Sites iframe) -->
-    <main class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 pb-14 sm:py-8 space-y-6 sm:space-y-8">
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 pb-12 sm:py-8 space-y-6 sm:space-y-8">
 
-        <!-- 1. Dashboard Summary Cards (อัปเดตตามเดือนที่เลือก) -->
-        <section aria-label="สรุปข้อมูล OT ประจำเดือน">
-            <div class="flex items-center justify-between mb-3.5">
+        <!-- 0. Smart Backup Reminder Banner (แสดงอัตโนมัติเมื่อขึ้นงวดใหม่หรือบันทึกเกิน 5 รายการโดยยังไม่สำรองข้อมูล) -->
+        <div id="backup-reminder-banner" class="hidden bg-amber-50/90 border border-amber-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-all">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start sm:items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0 mt-0.5 sm:mt-0">
+                        <!-- Shield Alert / Bell SVG -->
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/></svg>
+                    </div>
+                    <div>
+                        <h4 id="backup-reminder-title" class="text-xs sm:text-sm font-semibold text-amber-950">แนะนำให้สำรองข้อมูล OT เก็บไว้</h4>
+                        <p id="backup-reminder-desc" class="text-[11px] sm:text-xs text-amber-800/90 mt-0.5 leading-relaxed">ข้อมูลจะถูกเก็บไว้ในเบราว์เซอร์ของเครื่องนี้ แนะนำให้กด Export CSV หรือสำรอง JSON เก็บไว้ป้องกันข้อมูลสูญหาย</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+                    <button type="button" onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer whitespace-nowrap">
+                        Export CSV
+                    </button>
+                    <button type="button" onclick="exportBackupJSON()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium px-3 py-1.5 rounded-xl shadow-xs transition-colors cursor-pointer whitespace-nowrap">
+                        สำรอง JSON
+                    </button>
+                    <button type="button" onclick="dismissBackupReminder()" class="p-1.5 rounded-lg text-amber-700/70 hover:text-amber-950 hover:bg-amber-100 transition-colors cursor-pointer" title="ปิดการแจ้งเตือนชั่วคราว">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. Dashboard Summary Cards (4 Cards) -->
+        <section aria-label="สรุปข้อมูล OT ตามรอบตัดงวด">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3.5">
                 <h2 class="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
-                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-600 flex-shrink-0"></i>
-                    <span>ภาพรวมสรุปยอด: <span id="dashboard-period-label" class="text-indigo-600 font-bold">เดือนปัจจุบัน</span></span>
+                    <!-- Bar Chart SVG -->
+                    <svg class="w-4 h-4 text-indigo-600 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                    <span>สรุปยอด OT: <span id="dashboard-period-label" class="text-indigo-600 font-bold">งวดที่ 1 (1–15)</span></span>
                 </h2>
-                <span class="text-xs text-slate-400 hidden sm:inline">คำนวณอัตโนมัติจากรายการที่บันทึกไว้</span>
+                <span class="text-[11px] sm:text-xs text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200/80 self-start sm:self-auto">
+                    กะเช้าปกติ 08:00–17:00 น. (พัก 1 ชม. = 8 ชม./วัน)
+                </span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
-                <!-- Card 1: Total OT Hours -->
-                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                <!-- Card 1: Total OT Hours in Selected Cutoff -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
                     <div class="flex justify-between items-start gap-3">
                         <div class="min-w-0">
-                            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">ชั่วโมง OT รวม</p>
+                            <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">ชั่วโมง OT รวม (งวดนี้)</p>
                             <div class="mt-2 flex items-baseline gap-1.5">
                                 <h3 id="stat-total-hours" class="text-2xl sm:text-3xl font-bold text-slate-900">0.0</h3>
                                 <span class="text-sm font-medium text-slate-500">ชั่วโมง</span>
                             </div>
                         </div>
                         <div class="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl flex-shrink-0">
-                            <i data-lucide="timer" class="w-5 h-5"></i>
+                            <!-- Timer SVG -->
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg>
                         </div>
                     </div>
                     <div class="mt-3 flex items-center text-xs text-slate-500">
@@ -113,8 +158,8 @@
                     </div>
                 </div>
 
-                <!-- Card 2: Estimated OT Earnings -->
-                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                <!-- Card 2: Estimated OT Earnings in Selected Cutoff -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
                     <div class="flex justify-between items-start gap-3">
                         <div class="min-w-0">
                             <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">ยอดเงิน OT คาดการณ์</p>
@@ -124,18 +169,19 @@
                             </div>
                         </div>
                         <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl flex-shrink-0">
-                            <i data-lucide="coins" class="w-5 h-5"></i>
+                            <!-- Coins SVG -->
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>
                         </div>
                     </div>
                     <div class="mt-3 flex items-center text-xs text-slate-500">
                         <span>อัตราปกติ</span>
-                        <span id="stat-hourly-rate" class="font-semibold text-slate-700 mx-1">฿104.17</span>
+                        <span id="stat-hourly-rate" class="font-semibold text-slate-700 mx-1">฿50.00</span>
                         <span>/ ชม. (1.0x)</span>
                     </div>
                 </div>
 
-                <!-- Card 3: Total OT Sessions -->
-                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                <!-- Card 3: Total OT Days / Sessions in Selected Cutoff -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-shadow">
                     <div class="flex justify-between items-start gap-3">
                         <div class="min-w-0">
                             <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">จำนวนครั้งที่ทำ OT</p>
@@ -145,32 +191,36 @@
                             </div>
                         </div>
                         <div class="p-2.5 bg-sky-50 text-sky-600 rounded-xl flex-shrink-0">
-                            <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+                            <!-- Calendar Check SVG -->
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
                         </div>
                     </div>
-                    <div class="mt-3 flex items-center text-xs text-sky-600 font-medium">
-                        <span>นับยอดรวมเข้าบัญชีทันที</span>
+                    <div class="mt-3 flex items-center text-xs text-slate-500">
+                        <span>วันปกติ</span>
+                        <span id="stat-workday-count" class="font-semibold text-slate-700 mx-1">0</span>
+                        <span>• วันหยุด</span>
+                        <span id="stat-holiday-count" class="font-semibold text-amber-600 mx-1">0</span>
                     </div>
                 </div>
 
-                <!-- Card 4: Estimated Total Income (Salary + OT) -->
+                <!-- Card 4: All-Time Cumulative OT Earnings -->
                 <div class="bg-gradient-to-br from-indigo-600 to-violet-700 rounded-2xl p-4 sm:p-5 text-white shadow-md shadow-indigo-200/60 relative overflow-hidden">
                     <div class="flex justify-between items-start gap-3">
                         <div class="min-w-0">
-                            <p class="text-xs font-medium text-indigo-100 uppercase tracking-wider">รายได้รวมประมาณการ</p>
+                            <p class="text-xs font-medium text-indigo-100 uppercase tracking-wider">ยอดเงิน OT สะสมทั้งหมด</p>
                             <div class="mt-2 flex items-baseline gap-1">
                                 <span class="text-lg font-semibold text-indigo-200">฿</span>
-                                <h3 id="stat-grand-total" class="text-2xl sm:text-3xl font-bold text-white">25,000</h3>
+                                <h3 id="stat-alltime-amount" class="text-2xl sm:text-3xl font-bold text-white">0</h3>
                             </div>
                         </div>
-                        <div class="p-2.5 bg-white/15 text-white rounded-xl backdrop-blur-sm flex-shrink-0">
-                            <i data-lucide="wallet" class="w-5 h-5"></i>
+                        <div class="p-2.5 bg-white/15 text-white rounded-xl backdrop-blur-xs flex-shrink-0">
+                            <!-- Wallet SVG -->
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
                         </div>
                     </div>
                     <div class="mt-3 flex items-center text-xs text-indigo-100">
-                        <span>ฐานเงินเดือน</span>
-                        <span id="stat-salary-display" class="font-semibold text-white mx-1">฿25,000</span>
-                        <span>+ ค่า OT</span>
+                        <span>สะสมทุกงวด</span>
+                        <span id="stat-alltime-summary" class="font-semibold text-white mx-1">0 ครั้ง (0.0 ชม.)</span>
                     </div>
                 </div>
             </div>
@@ -179,41 +229,45 @@
         <!-- Main Workspace Grid: Left = Form, Right = History Table -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
             
-            <!-- 2. Personal OT Entry & Calculator Form (5 Columns on Desktop) -->
-            <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                <div class="p-5 sm:p-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center">
-                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <!-- 2. Personal Daily OT Entry & Calculator Form (5 Columns on Desktop) -->
+            <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div class="p-4 sm:p-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center flex-shrink-0">
+                            <!-- Plus Circle SVG -->
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
                         </div>
-                        <div>
-                            <h3 class="font-semibold text-slate-900 text-base">บันทึกชั่วโมง OT</h3>
-                            <p class="text-xs text-slate-500">กรอกเวลาทำงานเพื่อคำนวณและเก็บสถิติ</p>
+                        <div class="min-w-0">
+                            <h3 class="font-semibold text-slate-900 text-base truncate">บันทึกชั่วโมง OT</h3>
+                            <p class="text-xs text-slate-500 truncate">กะเช้าโรงงาน 08:00–17:00 น.</p>
                         </div>
                     </div>
-                    <!-- Toggle Salary Input -->
-                    <button type="button" onclick="toggleSalaryBox()" class="text-xs font-medium text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1 cursor-pointer">
-                        <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
-                        <span>ฐานเงินเดือน</span>
+
+                    <!-- Quick Repeat Last Entry Button (แสดงเมื่อมีประวัติอย่างน้อย 1 รายการ) -->
+                    <button type="button" id="btn-quick-repeat" onclick="repeatLastRecord()" class="hidden text-xs font-medium text-violet-700 hover:text-violet-800 bg-violet-50 hover:bg-violet-100 border border-violet-200/80 px-2.5 py-1.5 rounded-xl transition-colors items-center gap-1.5 cursor-pointer flex-shrink-0 whitespace-nowrap" title="ดึงเวลาและเรทของรายการล่าสุดมาใส่ฟอร์ม">
+                        <!-- Repeat SVG -->
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+                        <span>ทำซ้ำล่าสุด</span>
                     </button>
                 </div>
-
-                <form id="ot-form" onsubmit="handleFormSubmit(event)" class="p-5 sm:p-6 space-y-4">
+                
+                <form id="ot-form" onsubmit="handleFormSubmit(event)" class="p-4 sm:p-6 space-y-4">
                     
-                    <!-- Collapsible Base Salary Box -->
-                    <div id="salary-config-box" class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5 space-y-2 transition-all">
+                    <!-- Collapsible Daily Wage Config Box -->
+                    <div id="wage-config-box" class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5 space-y-2 transition-all">
                         <div class="flex justify-between items-center flex-wrap gap-1">
-                            <label for="base-salary" class="text-xs font-semibold text-indigo-900 flex items-center gap-1.5">
-                                <i data-lucide="banknote" class="w-3.5 h-3.5 text-indigo-600"></i>
-                                ฐานเงินเดือนของคุณ (บาท)
+                            <label for="daily-wage" class="text-xs font-semibold text-indigo-900 flex items-center gap-1.5">
+                                <!-- Banknote SVG -->
+                                <svg class="w-3.5 h-3.5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+                                ค่าจ้างรายวันของคุณ (บาท/วัน)
                             </label>
-                            <span class="text-[10px] text-indigo-600 bg-white px-2 py-0.5 rounded-md border border-indigo-100">
-                                สูตร: (เงินเดือน ÷ 30 ÷ 8) × ชม. × เรท
+                            <span class="text-[10px] text-indigo-600 bg-white px-2 py-0.5 rounded-md border border-indigo-100 font-medium">
+                                สูตร: (ค่าแรง ÷ 8 ชม.) × ชม. OT × เรท
                             </span>
                         </div>
                         <div class="relative">
-                            <input type="number" id="base-salary" value="25000" min="1000" step="500" oninput="handleSalaryChange()" class="w-full bg-white border border-indigo-200 rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            <span class="absolute right-3 top-2 text-xs text-slate-400">บาท/เดือน</span>
+                            <input type="number" id="daily-wage" value="400" min="1" step="any" oninput="handleWageChange()" class="w-full bg-white border border-indigo-200 rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <span class="absolute right-3 top-2 text-xs text-slate-400">บาท / วัน (8 ชม.)</span>
                         </div>
                     </div>
 
@@ -223,41 +277,84 @@
                         <input type="date" id="ot-date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
                     </div>
 
-                    <!-- Time Start & End -->
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label for="start-time" class="block text-xs font-medium text-slate-700 mb-1.5">เวลาเริ่ม <span class="text-rose-500">*</span></label>
-                            <input type="time" id="start-time" value="18:00" required onchange="updateLiveCalculation()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
-                        </div>
-                        <div>
-                            <label for="end-time" class="block text-xs font-medium text-slate-700 mb-1.5">เวลาสิ้นสุด <span class="text-rose-500">*</span></label>
-                            <input type="time" id="end-time" value="21:00" required onchange="updateLiveCalculation()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                    <!-- Day Type Selector (วันทำงานปกติ vs วันหยุด) -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">ประเภทวันทำงาน <span class="text-rose-500">*</span></label>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="day-type" value="workday" checked onchange="handleDayTypeChange('workday')" class="peer sr-only">
+                                <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-indigo-50 peer-checked:border-indigo-500 peer-checked:text-indigo-700 flex items-center justify-center gap-2 transition-all hover:bg-slate-100">
+                                    <!-- Briefcase SVG -->
+                                    <svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                                    <div class="text-left">
+                                        <div class="text-xs font-bold leading-tight">วันทำงานปกติ</div>
+                                        <div class="text-[10px] opacity-75">แนะนำเรท 1.5x</div>
+                                    </div>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="day-type" value="holiday" onchange="handleDayTypeChange('holiday')" class="peer sr-only">
+                                <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-800 flex items-center justify-center gap-2 transition-all hover:bg-slate-100">
+                                    <!-- Sun / Holiday SVG -->
+                                    <svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                                    <div class="text-left">
+                                        <div class="text-xs font-bold leading-tight">วันหยุด / นักขัตฤกษ์</div>
+                                        <div class="text-[10px] opacity-75">แนะนำเรท 2.0x / 3.0x</div>
+                                    </div>
+                                </div>
+                            </label>
                         </div>
                     </div>
 
-                    <!-- OT Rate Type -->
+                    <!-- Time Start & End + Factory Morning Shift Presets -->
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1.5">ประเภทเรท OT <span class="text-rose-500">*</span></label>
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                            <label class="block text-xs font-medium text-slate-700">ช่วงเวลาทำ OT (กะเช้า) <span class="text-rose-500">*</span></label>
+                            <!-- Factory Quick Time Presets -->
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="applyTimePreset('17:30', '20:00')" class="text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 px-2 py-0.5 rounded-lg transition-colors cursor-pointer">
+                                    17:30–20:00 (2.5 ชม.)
+                                </button>
+                                <button type="button" onclick="applyTimePreset('17:30', '22:00')" class="text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 px-2 py-0.5 rounded-lg transition-colors cursor-pointer">
+                                    17:30–22:00 (4.5 ชม.)
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <span class="block text-[11px] text-slate-400 mb-1">เวลาเริ่ม OT</span>
+                                <input type="time" id="start-time" value="17:30" required onchange="updateLiveCalculation()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                            </div>
+                            <div>
+                                <span class="block text-[11px] text-slate-400 mb-1">เวลาเลิก OT</span>
+                                <input type="time" id="end-time" value="20:00" required onchange="updateLiveCalculation()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- OT Rate Multiplier -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1.5">ตัวคูณเรท OT <span class="text-rose-500">*</span></label>
                         <div class="grid grid-cols-3 gap-2">
                             <label class="cursor-pointer">
                                 <input type="radio" name="ot-rate" value="1.5" checked onchange="updateLiveCalculation()" class="peer sr-only">
                                 <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-indigo-50 peer-checked:border-indigo-500 peer-checked:text-indigo-700 text-center transition-all hover:bg-slate-100">
                                     <div class="text-sm font-bold">1.5x</div>
-                                    <div class="text-[10px] text-slate-500 peer-checked:text-indigo-600 mt-0.5">วันทำงานปกติ</div>
+                                    <div class="text-[10px] text-slate-500 peer-checked:text-indigo-600 mt-0.5 leading-tight">OT วันทำงานปกติ</div>
                                 </div>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" name="ot-rate" value="2.0" onchange="updateLiveCalculation()" class="peer sr-only">
                                 <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-indigo-50 peer-checked:border-indigo-500 peer-checked:text-indigo-700 text-center transition-all hover:bg-slate-100">
                                     <div class="text-sm font-bold">2.0x</div>
-                                    <div class="text-[10px] text-slate-500 peer-checked:text-indigo-600 mt-0.5">วันหยุดประจำสัปดาห์</div>
+                                    <div class="text-[10px] text-slate-500 peer-checked:text-indigo-600 mt-0.5 leading-tight">ทำงานในวันหยุด</div>
                                 </div>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" name="ot-rate" value="3.0" onchange="updateLiveCalculation()" class="peer sr-only">
                                 <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-indigo-50 peer-checked:border-indigo-500 peer-checked:text-indigo-700 text-center transition-all hover:bg-slate-100">
                                     <div class="text-sm font-bold">3.0x</div>
-                                    <div class="text-[10px] text-slate-500 peer-checked:text-indigo-600 mt-0.5">ล่วงเวลาวันหยุด</div>
+                                    <div class="text-[10px] text-slate-500 peer-checked:text-indigo-600 mt-0.5 leading-tight">OT ล่วงเวลาวันหยุด</div>
                                 </div>
                             </label>
                         </div>
@@ -265,59 +362,95 @@
 
                     <!-- Reason / Task Details -->
                     <div>
-                        <label for="ot-reason" class="block text-xs font-medium text-slate-700 mb-1.5">รายละเอียดงาน / หมายเหตุสั้นๆ</label>
-                        <input type="text" id="ot-reason" placeholder="เช่น ปิดงบประจำเดือน, ซัพพอร์ตระบบ, เคลียร์งานด่วน..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                        <label for="ot-reason" class="block text-xs font-medium text-slate-700 mb-1.5">หมายเหตุ / รายละเอียดงาน</label>
+                        <input type="text" id="ot-reason" placeholder="เช่น โอทีเย็น, เร่งยอดผลิต, เข้ากะวันอาทิตย์..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
                     </div>
 
                     <!-- Live Preview Calculation Box -->
                     <div class="bg-slate-900 text-white rounded-xl p-4 flex items-center justify-between shadow-inner">
                         <div>
                             <p class="text-xs text-slate-400">ระยะเวลาทำ OT สุทธิ</p>
-                            <p class="text-lg font-bold text-white mt-0.5"><span id="preview-hours">3.0</span> <span class="text-xs font-normal text-slate-300">ชั่วโมง</span></p>
+                            <p class="text-lg font-bold text-white mt-0.5"><span id="preview-hours">2.5</span> <span class="text-xs font-normal text-slate-300">ชั่วโมง</span></p>
                         </div>
                         <div class="h-8 w-px bg-slate-700"></div>
                         <div class="text-right">
-                            <p class="text-xs text-slate-400">ยอดเงินที่ได้รับโดยประมาณ</p>
-                            <p class="text-xl font-bold text-emerald-400 mt-0.5">฿<span id="preview-amount">468.75</span></p>
+                            <p class="text-xs text-slate-400">ค่า OT ที่ได้รับรอบนี้</p>
+                            <p class="text-xl font-bold text-emerald-400 mt-0.5">฿<span id="preview-amount">187.50</span></p>
                         </div>
                     </div>
 
                     <!-- Submit Button -->
                     <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-medium py-3 px-4 rounded-xl shadow-md shadow-indigo-200 transition-all flex items-center justify-center gap-2 cursor-pointer">
-                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <!-- Check Circle SVG -->
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
                         <span>บันทึกชั่วโมง OT</span>
                     </button>
                 </form>
             </section>
 
-            <!-- 3. OT History Table + Month Filter + Export CSV (7 Columns on Desktop) -->
-            <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
-                <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
-                            <i data-lucide="history" class="w-4 h-4"></i>
+            <!-- 3. OT History Table + Cutoff Period Filter (1-15 / 16-End) + Export CSV & JSON Backup (7 Columns on Desktop) -->
+            <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+                <div class="p-4 sm:p-6 border-b border-slate-100 flex flex-col gap-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center flex-shrink-0">
+                                <!-- History SVG -->
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-slate-900 text-base">ประวัติการทำ OT ตามงวดตัดยอด</h3>
+                                <p class="text-xs text-slate-500">เลือกดูแยกวิกวันที่ 1–15 หรือ 16–สิ้นเดือน</p>
+                            </div>
                         </div>
-                        <div>
-                            <h3 class="font-semibold text-slate-900 text-base">ประวัติการทำ OT</h3>
-                            <p class="text-xs text-slate-500">เลือกดูรายเดือนหรือดาวน์โหลดไฟล์สรุปส่ง HR</p>
+
+                        <!-- Month Picker -->
+                        <div class="flex items-center gap-2 self-start sm:self-auto">
+                            <input type="month" id="month-filter" onchange="handleMonthFilterChange()" class="bg-slate-50 text-xs font-semibold text-slate-800 px-3 py-2 rounded-xl border border-slate-200/90 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
                         </div>
                     </div>
 
-                    <!-- Month Filter & Export CSV Controls -->
-                    <div class="flex flex-wrap items-center gap-2">
-                        <!-- Month Picker + All Toggle -->
-                        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
-                            <input type="month" id="month-filter" onchange="handleMonthFilterChange()" class="bg-white text-xs font-medium text-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
-                            <button type="button" id="btn-show-all" onclick="toggleShowAllMonths()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all ml-1 cursor-pointer">
-                                ทั้งหมด
-                            </button>
-                        </div>
-
-                        <!-- Export CSV Button -->
-                        <button type="button" onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-medium px-3.5 py-2 rounded-xl shadow-sm transition-all flex items-center gap-1.5 cursor-pointer" title="ดาวน์โหลดไฟล์ CSV รองรับภาษาไทยใน Excel">
-                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                            <span>Export CSV</span>
+                    <!-- Cutoff Period Segmented Tabs (วิก 1-15 / วิก 16-สิ้นเดือน / ทั้งเดือน / ทั้งหมด) -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200/70">
+                        <button type="button" data-cutoff="first-half" onclick="setCutoffPeriod('first-half')" class="cutoff-btn px-2.5 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer text-center">
+                            งวด 1 – 15
                         </button>
+                        <button type="button" data-cutoff="second-half" onclick="setCutoffPeriod('second-half')" class="cutoff-btn px-2.5 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer text-center">
+                            งวด 16 – สิ้นเดือน
+                        </button>
+                        <button type="button" data-cutoff="full-month" onclick="setCutoffPeriod('full-month')" class="cutoff-btn px-2.5 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer text-center">
+                            ทั้งเดือน (1–31)
+                        </button>
+                        <button type="button" data-cutoff="all-time" onclick="setCutoffPeriod('all-time')" class="cutoff-btn px-2.5 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer text-center">
+                            ทั้งหมดทุกงวด
+                        </button>
+                    </div>
+
+                    <!-- Action Toolbar: Export CSV + Backup/Restore JSON -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                        <span class="text-[11px] text-slate-400">ส่งออกงวดที่เลือก & สำรองข้อมูล:</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <!-- Export CSV Button -->
+                            <button type="button" onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-medium px-3 py-1.5 rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer" title="ดาวน์โหลดไฟล์ CSV ของงวดที่เลือก เปิดใน Excel ภาษาไทยไม่เพี้ยน">
+                                <!-- Download SVG -->
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                                <span>Export CSV</span>
+                            </button>
+
+                            <!-- Backup JSON Button -->
+                            <button type="button" onclick="exportBackupJSON()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-xl border border-slate-200/80 transition-all flex items-center gap-1.5 cursor-pointer" title="สำรองข้อมูลทั้งหมดเป็นไฟล์ JSON เผื่อย้ายเครื่อง">
+                                <!-- Save SVG -->
+                                <svg class="w-3.5 h-3.5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
+                                <span>สำรอง JSON</span>
+                            </button>
+
+                            <!-- Import JSON Button -->
+                            <label class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-xl border border-slate-200/80 transition-all flex items-center gap-1.5 cursor-pointer" title="กู้คืนข้อมูลจากไฟล์ JSON ที่สำรองไว้">
+                                <!-- Upload SVG -->
+                                <svg class="w-3.5 h-3.5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                                <span>กู้คืน JSON</span>
+                                <input type="file" id="import-json-input" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                            </label>
+                        </div>
                     </div>
                 </div>
 
@@ -326,10 +459,10 @@
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                                <th class="py-3.5 px-4">วันที่ / เวลา</th>
+                                <th class="py-3.5 px-4">วันที่ / ประเภทวัน</th>
                                 <th class="py-3.5 px-3 text-center">ชม. / เรท</th>
-                                <th class="py-3.5 px-3 text-right">ยอดเงิน (บาท)</th>
-                                <th class="py-3.5 px-4">รายละเอียด / หมายเหตุ</th>
+                                <th class="py-3.5 px-3 text-right">ค่า OT (บาท)</th>
+                                <th class="py-3.5 px-4">หมายเหตุ</th>
                                 <th class="py-3.5 px-4 text-right">ลบ</th>
                             </tr>
                         </thead>
@@ -342,197 +475,45 @@
                 <!-- Empty State (Hidden when data exists) -->
                 <div id="empty-state" class="hidden py-12 px-4 text-center">
                     <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-                        <i data-lucide="calendar-off" class="w-6 h-6"></i>
+                        <!-- Calendar Off SVG -->
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 4.2A2 2 0 0 0 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.82-1.18"/><path d="M21 15.5V6a2 2 0 0 0-2-2H9.5"/><path d="M16 2v4"/><path d="M3 10h7"/><path d="M21 10h-5.5"/><path d="m2 2 20 20"/></svg>
                     </div>
-                    <h4 class="text-sm font-medium text-slate-900">ไม่มีรายการบันทึก OT ในช่วงเวลานี้</h4>
-                    <p class="text-xs text-slate-500 mt-1">ลองเลือกดูเดือนอื่น กดปุ่ม "ทั้งหมด" หรือเพิ่มรายการใหม่จากฟอร์มด้านซ้าย</p>
+                    <h4 class="text-sm font-medium text-slate-900">ยังไม่มีรายการบันทึก OT ในงวดนี้</h4>
+                    <p class="text-xs text-slate-500 mt-1">ลองสลับดูงวดอื่น (1–15 / 16–สิ้นเดือน) หรือเพิ่มรายการใหม่จากฟอร์มด้านซ้าย</p>
                 </div>
             </section>
         </div>
-
-        <!-- 4. AI Prompts Section for Further Development -->
-        <section class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg border border-indigo-500/20">
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10">
-                <div class="flex items-start sm:items-center gap-3.5">
-                    <div class="w-11 h-11 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 flex-shrink-0">
-                        <i data-lucide="sparkles" class="w-6 h-6"></i>
-                    </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h3 class="text-lg sm:text-xl font-bold text-white">AI Prompt สำหรับนำไปเจนต่อ</h3>
-                            <span class="text-[10px] font-semibold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 px-2 py-0.5 rounded-full border border-indigo-400/30">Ready to Copy</span>
-                        </div>
-                        <p class="text-xs sm:text-sm text-slate-300 mt-0.5">คัดลอก Prompt ด้านล่างไปใช้ปรับแต่งหรือสร้างเว็บแอป OT ส่วนตัวในเครื่องมือ AI อื่นๆ ได้ทันที</p>
-                    </div>
-                </div>
-
-                <!-- Prompt Category Tabs -->
-                <div class="flex flex-wrap bg-white/10 p-1 rounded-xl backdrop-blur-sm self-start gap-1">
-                    <button type="button" onclick="switchPromptTab('webapp')" id="tab-webapp" class="prompt-tab px-3.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
-                        <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
-                        <span>สร้างเว็บ (v0 / Lovable / Bolt)</span>
-                    </button>
-                    <button type="button" onclick="switchPromptTab('export')" id="tab-export" class="prompt-tab px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer">
-                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-                        <span>เพิ่ม Export Excel / PDF</span>
-                    </button>
-                    <button type="button" onclick="switchPromptTab('visual')" id="tab-visual" class="prompt-tab px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer">
-                        <i data-lucide="image" class="w-3.5 h-3.5"></i>
-                        <span>สร้างไอคอน / ภาพ UI</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Prompt Content Display -->
-            <div class="mt-6">
-                <div class="relative bg-slate-950/70 border border-white/10 rounded-xl p-4 sm:p-5">
-                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-                        <span id="prompt-badge" class="text-xs font-medium text-indigo-300 flex items-center gap-1.5">
-                            <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
-                            <span>Prompt สำหรับ v0.dev / Lovable / Bolt.new (Personal OT Tracker)</span>
-                        </span>
-                        <button type="button" onclick="copyCurrentPrompt()" class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-medium px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shadow-sm cursor-pointer">
-                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                            <span id="copy-btn-text">Copy Prompt</span>
-                        </button>
-                    </div>
-                    <pre id="prompt-text" class="text-xs sm:text-sm text-slate-200 font-mono whitespace-pre-wrap leading-relaxed select-all overflow-x-auto"></pre>
-                </div>
-            </div>
-        </section>
 
     </main>
 
     <!-- Footer -->
     <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400">
-        OTFlow Personal Edition • บันทึกข้อมูลอัตโนมัติในเบราว์เซอร์ของคุณ (LocalStorage) พร้อมรองรับการส่งออก CSV ภาษาไทย
+        OTFlow Personal Edition • รองรับรอบตัดงวดวันที่ 15 และสิ้นเดือน • บันทึกในเครื่องอัตโนมัติ
     </footer>
 
     <!-- Application Logic -->
     <script>
         // --- 1. State & Storage Keys ---
-        const STORAGE_KEY = 'ot_flow_personal_records_v2';
-        const SALARY_KEY = 'ot_flow_personal_salary_v2';
+        const STORAGE_KEY = 'ot_flow_daily_records_v3';
+        const WAGE_KEY = 'ot_flow_daily_wage_v1';
+        const LAST_BACKUP_KEY = 'ot_flow_last_backup_ts';
+        const DISMISSED_REMINDER_KEY = 'ot_flow_dismissed_period';
+        const NORMAL_WORK_HOURS = 8; // กะเช้าปกติ 08:00 - 17:00 น. (หักพักเที่ยง 1 ชม. = 8 ชม.)
 
-        // Helper: คืนค่าวันที่ YYYY-MM-DD ในเดือนปัจจุบัน
-        function getCurrentMonthDate(dayOfMonth) {
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const maxDay = new Date(year, now.getMonth() + 1, 0).getDate();
-            const safeDay = String(Math.min(dayOfMonth, maxDay)).padStart(2, '0');
-            return `${year}-${month}-${safeDay}`;
-        }
-
-        // Helper: คืนค่าวันที่ YYYY-MM-DD ในเดือนก่อนหน้า
-        function getPrevMonthDate(dayOfMonth) {
-            const now = new Date();
-            const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-            const year = prev.getFullYear();
-            const month = String(prev.getMonth() + 1).padStart(2, '0');
-            const maxDay = new Date(year, prev.getMonth() + 1, 0).getDate();
-            const safeDay = String(Math.min(dayOfMonth, maxDay)).padStart(2, '0');
-            return `${year}-${month}-${safeDay}`;
-        }
-
-        // Helper: คืนค่า YYYY-MM ของเดือนปัจจุบัน
         function getCurrentYearMonth() {
             const now = new Date();
             return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
         }
 
-        // ข้อมูลตัวอย่างเริ่มต้น (เดือนปัจจุบัน 3 รายการ + เดือนก่อนหน้า 1 รายการ)
-        function createDefaultRecords(baseSalary = 25000) {
-            return [
-                {
-                    id: 'ot-p1',
-                    date: getCurrentMonthDate(2),
-                    startTime: '18:00',
-                    endTime: '21:00',
-                    hours: 3.0,
-                    rate: 1.5,
-                    amount: calculateOTPay(baseSalary, 3.0, 1.5),
-                    reason: 'ปิดยอดขายประจำสัปดาห์และสรุปรายงาน'
-                },
-                {
-                    id: 'ot-p2',
-                    date: getCurrentMonthDate(4),
-                    startTime: '18:30',
-                    endTime: '21:00',
-                    hours: 2.5,
-                    rate: 1.5,
-                    amount: calculateOTPay(baseSalary, 2.5, 1.5),
-                    reason: 'เคลียร์งานด่วนลูกค้าและเตรียมเอกสารประชุม'
-                },
-                {
-                    id: 'ot-p3',
-                    date: getCurrentMonthDate(1),
-                    startTime: '09:00',
-                    endTime: '15:00',
-                    hours: 6.0,
-                    rate: 2.0,
-                    amount: calculateOTPay(baseSalary, 6.0, 2.0),
-                    reason: 'เข้าเวรซัพพอร์ตระบบวันเสาร์'
-                },
-                {
-                    id: 'ot-p0',
-                    date: getPrevMonthDate(25),
-                    startTime: '18:00',
-                    endTime: '22:00',
-                    hours: 4.0,
-                    rate: 1.5,
-                    amount: calculateOTPay(baseSalary, 4.0, 1.5),
-                    reason: 'ปิดงบประจำเดือนก่อนหน้า'
-                }
-            ];
+        // คืนค่าวิกปัจจุบันอัตโนมัติ (วันที่ 1-15 = 'first-half', วันที่ 16 เป็นต้นไป = 'second-half')
+        function getDefaultCutoffForDate(dateObj = new Date()) {
+            return dateObj.getDate() <= 15 ? 'first-half' : 'second-half';
         }
 
-        // AI Prompts Repository (สำหรับเวอร์ชัน Personal)
-        const aiPrompts = {
-            webapp: {
-                badge: 'Prompt สำหรับ v0.dev / Lovable / Bolt.new (Personal OT Tracker)',
-                content: `Create a clean, modern Personal Overtime (OT) Tracker & Calculator Web Application in Thai language using React, Tailwind CSS, and Lucide Icons.
-
-Key Features & Layout:
-1. Header:
-   - App title "OTFlow" with a "Personal Edition" badge (No manager/approval roles needed).
-   - Quick Base Salary input/toggle saved in localStorage (default 25,000 THB).
-2. Monthly Summary Dashboard (4 KPI Cards dynamically filtered by selected month):
-   - Total OT Hours in selected month
-   - Estimated OT Earnings (THB)
-   - Total OT Sessions count
-   - Estimated Total Income (Base Salary + Monthly OT)
-3. Quick OT Entry & Calculator Form (Left Column):
-   - Date Picker (defaults to today)
-   - Start Time & End Time Pickers with automatic overnight shift calculation (e.g. 20:00 to 02:00 = 6 hrs)
-   - Rate Multiplier selector cards: 1.5x (วันทำงานปกติ), 2.0x (วันหยุดประจำสัปดาห์), 3.0x (ล่วงเวลาวันหยุด)
-   - Short note/task input
-   - Live dark-themed preview box calculating hours and THB payout using formula: (Base Salary / 30 / 8) * Hours * Rate
-   - Submit button immediately adds the record and updates totals.
-4. OT History Table (Right Column):
-   - Month filter picker (defaults to current YYYY-MM) + "All" toggle button
-   - "Export CSV" button with UTF-8 BOM support so Thai characters open cleanly in Microsoft Excel
-   - Delete row action and persist all records in localStorage.`
-            },
-            export: {
-                badge: 'Prompt สำหรับเพิ่มระบบ Export Excel (.xlsx) และใบสรุป PDF สวยๆ',
-                content: `Enhance my Personal OT Tracker web app by adding professional reporting and export features:
-1. Excel (.xlsx) Export using SheetJS (xlsx):
-   - Export filtered monthly OT logs into a formatted Excel spreadsheet with columns: วันที่, เวลาเริ่ม, เวลาสิ้นสุด, จำนวนชั่วโมง, เรทตัวคูณ, ยอดเงิน (บาท), และรายละเอียดงาน
-   - Include a summary row at the bottom summing total hours and total THB earnings.
-2. Printable Monthly Payslip / OT Summary PDF View:
-   - Add a "พิมพ์ใบสรุป OT (PDF)" button that opens a clean, print-ready A4 summary modal showing employee base salary, breakdown by OT rate (1.5x, 2.0x, 3.0x), and grand total payout ready to submit to HR.`
-            },
-            visual: {
-                badge: 'Prompt สำหรับสร้างโลโก้แอป / ภาพประกอบ UI (Midjourney / Ideogram)',
-                content: `Minimalist modern app icon and UI dashboard concept for a personal time and overtime income tracker app called "OTFlow", glowing indigo and emerald green gradient clock and wallet symbol on sleek dark slate background, clean glassmorphism card style, high contrast, vector aesthetic, Dribbble featured UI design --ar 16:9 --v 6.0`
-            }
-        };
-
         let records = [];
-        let selectedMonth = getCurrentYearMonth(); // ค่าเริ่มต้นเป็นเดือนปัจจุบัน
-        let showAllMonths = false;
-        let activePromptKey = 'webapp';
+        let selectedMonth = getCurrentYearMonth();
+        let cutoffMode = getDefaultCutoffForDate(); // 'first-half' | 'second-half' | 'full-month' | 'all-time'
+        let pendingConfirmAction = null;
 
         // --- 2. Initialization ---
         window.onload = function () {
@@ -540,34 +521,34 @@ Key Features & Layout:
             const today = new Date().toISOString().split('T')[0];
             document.getElementById('ot-date').value = today;
 
-            // ตั้งค่าตัวกรองเดือนเป็นเดือนปัจจุบัน
+            // ตั้งค่าตัวกรองเดือนและรอบตัดงวดตามวันที่ปัจจุบัน
             document.getElementById('month-filter').value = selectedMonth;
+            updateCutoffButtonsUI();
 
-            // โหลดฐานเงินเดือนจาก LocalStorage (เริ่มต้น 25,000 บาท)
-            const savedSalary = localStorage.getItem(SALARY_KEY);
-            const initialSalary = savedSalary ? parseFloat(savedSalary) : 25000;
-            document.getElementById('base-salary').value = initialSalary;
+            // โหลดค่าแรงรายวันจาก LocalStorage (ค่าเริ่มต้น 400 บาท/วัน)
+            const savedWage = localStorage.getItem(WAGE_KEY);
+            const initialWage = savedWage ? parseFloat(savedWage) : 400;
+            document.getElementById('daily-wage').value = initialWage;
 
-            // โหลดรายการบันทึก OT
+            // โหลดรายการบันทึก OT (เริ่มต้นเป็น [] ว่างเปล่า 0 รายการ)
             const savedRecords = localStorage.getItem(STORAGE_KEY);
             if (savedRecords) {
                 try {
-                    records = JSON.parse(savedRecords);
+                    const parsed = JSON.parse(savedRecords);
+                    records = Array.isArray(parsed) ? parsed : [];
                 } catch (e) {
-                    records = createDefaultRecords(initialSalary);
+                    records = [];
                 }
             } else {
-                records = createDefaultRecords(initialSalary);
-                saveRecords();
+                records = [];
             }
 
             updateLiveCalculation();
             renderApp();
-            switchPromptTab('webapp');
-            lucide.createIcons();
+            checkBackupReminder();
         };
 
-        // --- 3. Calculation Logic ---
+        // --- 3. Calculation Logic & Form Helpers ---
         function calculateDurationHours(startStr, endStr) {
             if (!startStr || !endStr) return 0;
             const [startH, startM] = startStr.split(':').map(Number);
@@ -576,7 +557,7 @@ Key Features & Layout:
             let startMinutes = startH * 60 + startM;
             let endMinutes = endH * 60 + endM;
 
-            // รองรับการทำงานข้ามเที่ยงคืน (เช่น 20:00 ถึง 02:00 = 6 ชม.)
+            // รองรับการทำงานข้ามเที่ยงคืน
             if (endMinutes <= startMinutes) {
                 endMinutes += 24 * 60;
             }
@@ -585,24 +566,24 @@ Key Features & Layout:
             return Math.round((diffMinutes / 60) * 100) / 100;
         }
 
-        function calculateOTPay(baseSalary, hours, rate) {
-            const hourlyRate = baseSalary / 30 / 8;
+        function calculateOTPay(dailyWage, hours, rate) {
+            const hourlyRate = dailyWage / NORMAL_WORK_HOURS;
             const total = hourlyRate * hours * rate;
             return Math.round(total * 100) / 100;
         }
 
-        function getBaseSalary() {
-            return parseFloat(document.getElementById('base-salary').value) || 0;
+        function getDailyWage() {
+            return parseFloat(document.getElementById('daily-wage').value) || 0;
         }
 
-        function handleSalaryChange() {
-            const salary = getBaseSalary();
-            localStorage.setItem(SALARY_KEY, salary);
+        function handleWageChange() {
+            const wage = getDailyWage();
+            localStorage.setItem(WAGE_KEY, wage);
 
-            // คำนวณยอดเงินของแต่ละรายการใหม่ตามฐานเงินเดือนปัจจุบัน
+            // อัปเดตยอดเงินทุกรายการให้ตรงกับค่าแรงรายวันล่าสุด
             records = records.map(r => ({
                 ...r,
-                amount: calculateOTPay(salary, r.hours, r.rate)
+                amount: calculateOTPay(wage, r.hours, r.rate)
             }));
             saveRecords();
 
@@ -610,23 +591,67 @@ Key Features & Layout:
             renderApp();
         }
 
+        function handleDayTypeChange(dayType) {
+            // แนะนำเรทอัตโนมัติตามประเภทวัน (วันปกติ = 1.5x, วันหยุด = 2.0x)
+            const targetRate = dayType === 'holiday' ? '2.0' : '1.5';
+            const rateRadio = document.querySelector(`input[name="ot-rate"][value="${targetRate}"]`);
+            if (rateRadio) {
+                rateRadio.checked = true;
+            }
+            updateLiveCalculation();
+        }
+
+        function applyTimePreset(start, end) {
+            document.getElementById('start-time').value = start;
+            document.getElementById('end-time').value = end;
+            updateLiveCalculation();
+        }
+
+        // ปุ่มทำซ้ำรายการล่าสุด (Quick Repeat)
+        function repeatLastRecord() {
+            if (records.length === 0) return;
+            const sorted = [...records].sort((a, b) => b.id.localeCompare(a.id));
+            const latest = sorted[0];
+
+            // ตั้งวันที่เป็นวันนี้
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('ot-date').value = today;
+
+            // คัดลอกประเภทวัน เวลา และเรทตัวคูณจากรายการล่าสุด
+            const dayType = latest.dayType || 'workday';
+            const dayRadio = document.querySelector(`input[name="day-type"][value="${dayType}"]`);
+            if (dayRadio) dayRadio.checked = true;
+
+            document.getElementById('start-time').value = latest.startTime;
+            document.getElementById('end-time').value = latest.endTime;
+
+            const rateStr = latest.rate.toFixed(1);
+            const rateRadio = document.querySelector(`input[name="ot-rate"][value="${rateStr}"]`);
+            if (rateRadio) rateRadio.checked = true;
+
+            if (latest.reason && latest.reason !== 'ทำงานล่วงเวลา (OT)') {
+                document.getElementById('ot-reason').value = latest.reason;
+            }
+
+            updateLiveCalculation();
+            showToast(`ดึงข้อมูลล่าสุด (${latest.startTime}–${latest.endTime}, ${rateStr}x) มาใส่ฟอร์มแล้ว`, 'info');
+        }
+
         function updateLiveCalculation() {
-            const baseSalary = getBaseSalary();
+            const dailyWage = getDailyWage();
             const startTime = document.getElementById('start-time').value;
             const endTime = document.getElementById('end-time').value;
             const rateEl = document.querySelector('input[name="ot-rate"]:checked');
             const rate = rateEl ? parseFloat(rateEl.value) : 1.5;
 
-            // อัปเดตการแสดงผลฐานเงินเดือนใน Navbar และ Dashboard
-            const formattedSalary = baseSalary.toLocaleString('th-TH');
-            document.getElementById('nav-salary-display').textContent = `฿${formattedSalary}`;
-            document.getElementById('stat-salary-display').textContent = `฿${formattedSalary}`;
+            const formattedWage = dailyWage.toLocaleString('th-TH');
+            document.getElementById('nav-wage-display').textContent = `฿${formattedWage}/วัน`;
 
-            const hourlyRate = baseSalary / 30 / 8;
+            const hourlyRate = dailyWage / NORMAL_WORK_HOURS;
             document.getElementById('stat-hourly-rate').textContent = `฿${hourlyRate.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
             const hours = calculateDurationHours(startTime, endTime);
-            const amount = calculateOTPay(baseSalary, hours, rate);
+            const amount = calculateOTPay(dailyWage, hours, rate);
 
             document.getElementById('preview-hours').textContent = hours.toFixed(1);
             document.getElementById('preview-amount').textContent = amount.toLocaleString('th-TH', {
@@ -635,18 +660,30 @@ Key Features & Layout:
             });
         }
 
-        // --- 4. CRUD & Filtering ---
+        // --- 4. CRUD & Cutoff Period Filtering (1-15 & 16-End) ---
         function saveRecords() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
         }
 
         function getFilteredRecords() {
-            // เรียงวันที่ล่าสุดขึ้นก่อน
             const sorted = [...records].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-            if (showAllMonths || !selectedMonth) {
+
+            if (cutoffMode === 'all-time' || !selectedMonth) {
                 return sorted;
             }
-            return sorted.filter(r => r.date.startsWith(selectedMonth));
+
+            return sorted.filter(r => {
+                if (!r.date.startsWith(selectedMonth)) return false;
+                const dayOfMonth = parseInt(r.date.split('-')[2], 10);
+
+                if (cutoffMode === 'first-half') {
+                    return dayOfMonth >= 1 && dayOfMonth <= 15;
+                }
+                if (cutoffMode === 'second-half') {
+                    return dayOfMonth >= 16 && dayOfMonth <= 31;
+                }
+                return true; // 'full-month'
+            });
         }
 
         function handleFormSubmit(e) {
@@ -655,9 +692,12 @@ Key Features & Layout:
             const date = document.getElementById('ot-date').value;
             const startTime = document.getElementById('start-time').value;
             const endTime = document.getElementById('end-time').value;
+            const dayTypeEl = document.querySelector('input[name="day-type"]:checked');
+            const dayType = dayTypeEl ? dayTypeEl.value : 'workday';
             const rate = parseFloat(document.querySelector('input[name="ot-rate"]:checked').value);
-            const salary = getBaseSalary();
-            const reason = document.getElementById('ot-reason').value.trim() || 'ทำงานล่วงเวลา (OT)';
+            const wage = getDailyWage();
+            const defaultNote = dayType === 'holiday' ? 'ทำ OT วันหยุด' : 'ทำ OT วันทำงานปกติ';
+            const reason = document.getElementById('ot-reason').value.trim() || defaultNote;
 
             const hours = calculateDurationHours(startTime, endTime);
             if (hours <= 0) {
@@ -665,11 +705,12 @@ Key Features & Layout:
                 return;
             }
 
-            const amount = calculateOTPay(salary, hours, rate);
+            const amount = calculateOTPay(wage, hours, rate);
 
             const newRecord = {
                 id: 'ot-' + Date.now(),
                 date,
+                dayType,
                 startTime,
                 endTime,
                 hours,
@@ -681,14 +722,21 @@ Key Features & Layout:
             records.unshift(newRecord);
             saveRecords();
 
-            // หากวันที่บันทึกอยู่ในเดือนอื่น ให้สลับตัวกรองไปยังเดือนนั้นอัตโนมัติเพื่อให้เห็นรายการที่เพิ่งเพิ่ม
-            const recordMonth = date.slice(0, 7);
-            if (!showAllMonths && recordMonth !== selectedMonth) {
+            // สลับเดือนและงวดตัดยอดไปยังรายการที่เพิ่งบันทึกอัตโนมัติ (หากไม่ได้เลือกดูทั้งหมดอยู่)
+            if (cutoffMode !== 'all-time') {
+                const recordMonth = date.slice(0, 7);
+                const recordDay = parseInt(date.split('-')[2], 10);
                 selectedMonth = recordMonth;
                 document.getElementById('month-filter').value = selectedMonth;
+
+                if (cutoffMode !== 'full-month') {
+                    cutoffMode = recordDay <= 15 ? 'first-half' : 'second-half';
+                    updateCutoffButtonsUI();
+                }
             }
 
             renderApp();
+            checkBackupReminder();
             document.getElementById('ot-reason').value = '';
             showToast(`บันทึก OT ${hours.toFixed(1)} ชม. (+฿${amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}) เรียบร้อย`, 'success');
         }
@@ -700,92 +748,152 @@ Key Features & Layout:
             showToast('ลบรายการบันทึก OT แล้ว', 'info');
         }
 
-        function resetDemoData() {
-            const defaultSalary = 25000;
-            document.getElementById('base-salary').value = defaultSalary;
-            localStorage.setItem(SALARY_KEY, defaultSalary);
+        function confirmClearAllData() {
+            openConfirmModal(
+                'ล้างข้อมูลบันทึก OT ทั้งหมด?',
+                'รายการบันทึกทั้งหมดจะถูกลบออกและยอดรวมทั้งหมดจะกลับเป็น 0 คุณต้องการดำเนินการต่อหรือไม่?',
+                () => {
+                    records = [];
+                    saveRecords();
 
-            records = createDefaultRecords(defaultSalary);
-            saveRecords();
+                    selectedMonth = getCurrentYearMonth();
+                    cutoffMode = getDefaultCutoffForDate();
+                    document.getElementById('month-filter').value = selectedMonth;
 
-            selectedMonth = getCurrentYearMonth();
-            showAllMonths = false;
-            document.getElementById('month-filter').value = selectedMonth;
-
-            updateFilterButtonsUI();
-            updateLiveCalculation();
-            renderApp();
-            showToast('รีเซ็ตข้อมูลตัวอย่างเริ่มต้นเรียบร้อย', 'info');
+                    updateCutoffButtonsUI();
+                    updateLiveCalculation();
+                    renderApp();
+                    checkBackupReminder();
+                    showToast('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว', 'info');
+                }
+            );
         }
 
-        // --- 5. Month Filter & Export CSV ---
+        // --- 5. Cutoff Controls, Export CSV, JSON Backup & Backup Reminder ---
         function handleMonthFilterChange() {
             const val = document.getElementById('month-filter').value;
             if (val) {
                 selectedMonth = val;
-                showAllMonths = false;
-                updateFilterButtonsUI();
+                if (cutoffMode === 'all-time') {
+                    cutoffMode = 'first-half';
+                }
+                updateCutoffButtonsUI();
                 renderApp();
             }
         }
 
-        function toggleShowAllMonths() {
-            showAllMonths = !showAllMonths;
-            updateFilterButtonsUI();
+        function setCutoffPeriod(mode) {
+            cutoffMode = mode;
+            updateCutoffButtonsUI();
             renderApp();
         }
 
-        function updateFilterButtonsUI() {
-            const btnAll = document.getElementById('btn-show-all');
+        function updateCutoffButtonsUI() {
+            const buttons = document.querySelectorAll('.cutoff-btn');
             const monthInput = document.getElementById('month-filter');
 
-            if (showAllMonths) {
-                btnAll.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
-                btnAll.classList.remove('text-slate-600', 'hover:text-slate-900');
+            buttons.forEach(btn => {
+                const mode = btn.getAttribute('data-cutoff');
+                if (mode === cutoffMode) {
+                    btn.classList.add('bg-indigo-600', 'text-white', 'shadow-xs');
+                    btn.classList.remove('text-slate-600', 'hover:text-slate-900', 'hover:bg-white/60');
+                } else {
+                    btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-xs');
+                    btn.classList.add('text-slate-600', 'hover:text-slate-900', 'hover:bg-white/60');
+                }
+            });
+
+            if (cutoffMode === 'all-time') {
                 monthInput.classList.add('opacity-50');
             } else {
-                btnAll.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
-                btnAll.classList.add('text-slate-600', 'hover:text-slate-900');
                 monthInput.classList.remove('opacity-50');
             }
+        }
+
+        function markBackupCompleted() {
+            localStorage.setItem(LAST_BACKUP_KEY, Date.now().toString());
+            document.getElementById('backup-reminder-banner').classList.add('hidden');
+        }
+
+        function checkBackupReminder() {
+            const banner = document.getElementById('backup-reminder-banner');
+            if (records.length === 0) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            const currentPeriodKey = `${getCurrentYearMonth()}-${getDefaultCutoffForDate()}`;
+            const dismissedPeriod = localStorage.getItem(DISMISSED_REMINDER_KEY);
+            if (dismissedPeriod === currentPeriodKey) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            const lastBackupTs = parseInt(localStorage.getItem(LAST_BACKUP_KEY) || '0', 10);
+            const daysSinceBackup = lastBackupTs ? (Date.now() - lastBackupTs) / (1000 * 60 * 60 * 24) : 999;
+
+            // แจ้งเตือนเมื่อยังไม่เคยสำรองข้อมูลเลยและมี >= 5 รายการ หรือไม่ได้สำรองข้อมูลเกิน 14 วัน (ครบรอบตัดวิก)
+            if ((lastBackupTs === 0 && records.length >= 5) || daysSinceBackup >= 14) {
+                const titleEl = document.getElementById('backup-reminder-title');
+                const descEl = document.getElementById('backup-reminder-desc');
+
+                if (daysSinceBackup >= 14 && lastBackupTs > 0) {
+                    titleEl.textContent = 'ครบรอบตัดงวดแล้ว อย่าลืมสำรองข้อมูล OT ล่าสุด';
+                    descEl.textContent = `คุณมีรายการสะสม ${records.length} รายการ กด Export CSV เพื่อสรุปยอดส่งหรือสำรองไฟล์ JSON เก็บไว้ได้เลย`;
+                } else {
+                    titleEl.textContent = `บันทึกครบ ${records.length} รายการแล้ว แนะนำให้สำรองข้อมูลเก็บไว้`;
+                    descEl.textContent = 'ข้อมูลถูกเก็บไว้ในเบราว์เซอร์เครื่องนี้ แนะนำให้กด Export CSV หรือสำรอง JSON เผื่อย้ายเครื่องหรือล้างแคช';
+                }
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        function dismissBackupReminder() {
+            const currentPeriodKey = `${getCurrentYearMonth()}-${getDefaultCutoffForDate()}`;
+            localStorage.setItem(DISMISSED_REMINDER_KEY, currentPeriodKey);
+            document.getElementById('backup-reminder-banner').classList.add('hidden');
         }
 
         function exportToCSV() {
             const filtered = getFilteredRecords();
             if (filtered.length === 0) {
-                showToast('ไม่มีข้อมูลสำหรับ Export ในช่วงเวลาที่เลือก', 'warning');
+                showToast('ไม่มีข้อมูลสำหรับ Export ในงวดที่เลือก', 'warning');
                 return;
             }
 
-            // สร้างหัวตารางภาษาไทย
-            const headers = ['วันที่ทำ OT', 'เวลาเริ่ม', 'เวลาสิ้นสุด', 'จำนวนชั่วโมง', 'เรทตัวคูณ', 'ยอดเงิน OT (บาท)', 'รายละเอียดงาน/หมายเหตุ'];
-            
-            const rows = filtered.map(item => [
-                item.date,
-                item.startTime,
-                item.endTime,
-                item.hours.toFixed(2),
-                `${item.rate.toFixed(1)}x`,
-                item.amount.toFixed(2),
-                `"${(item.reason || '').replace(/"/g, '""')}"`
-            ]);
+            const headers = ['วันที่ทำ OT', 'ประเภทวัน', 'เวลาเริ่ม', 'เวลาเลิก', 'จำนวนชั่วโมง', 'เรทตัวคูณ', 'ค่า OT (บาท)', 'หมายเหตุ/รายละเอียดงาน'];
+            const rows = filtered.map(item => {
+                const dayLabel = item.dayType === 'holiday' ? 'วันหยุด' : 'วันทำงานปกติ';
+                return [
+                    item.date,
+                    dayLabel,
+                    item.startTime,
+                    item.endTime,
+                    item.hours.toFixed(2),
+                    `${item.rate.toFixed(1)}x`,
+                    item.amount.toFixed(2),
+                    `"${(item.reason || '').replace(/"/g, '""')}"`
+                ];
+            });
 
-            // เพิ่มแถวสรุปยอดรวมท้ายตาราง
             const totalHours = filtered.reduce((sum, r) => sum + r.hours, 0);
             const totalAmount = filtered.reduce((sum, r) => sum + r.amount, 0);
-            rows.push(['รวมทั้งหมด', '', '', totalHours.toFixed(2), '', totalAmount.toFixed(2), '']);
+            rows.push(['รวมทั้งหมด', '', '', '', totalHours.toFixed(2), '', totalAmount.toFixed(2), '']);
 
-            const csvContent = [
-                headers.join(','),
-                ...rows.map(row => row.join(','))
-            ].join('\n');
+            const csvContent = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
 
-            // ใส่ UTF-8 BOM (\uFEFF) เพื่อให้ Microsoft Excel เปิดภาษาไทยได้ถูกต้องไม่เป็นภาษาต่างดาว
+            // ใส่ UTF-8 BOM (\uFEFF) ให้ Excel เปิดภาษาไทยได้สมบูรณ์
             const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
-            
-            const fileSuffix = showAllMonths ? 'all-records' : selectedMonth;
+
+            let fileSuffix = selectedMonth;
+            if (cutoffMode === 'first-half') fileSuffix += '-1to15';
+            else if (cutoffMode === 'second-half') fileSuffix += '-16toEnd';
+            else if (cutoffMode === 'all-time') fileSuffix = 'all-records';
+
             link.setAttribute('href', url);
             link.setAttribute('download', `OT-Summary-${fileSuffix}.csv`);
             document.body.appendChild(link);
@@ -793,15 +901,80 @@ Key Features & Layout:
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
 
+            markBackupCompleted();
             showToast(`ดาวน์โหลดไฟล์ OT-Summary-${fileSuffix}.csv สำเร็จ`, 'success');
+        }
+
+        function exportBackupJSON() {
+            const backupPayload = {
+                app: 'OTFlow Personal Edition (Cutoff 15 & End)',
+                exportedAt: new Date().toISOString(),
+                dailyWage: getDailyWage(),
+                records: records
+            };
+
+            const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const todayStr = new Date().toISOString().split('T')[0];
+
+            link.setAttribute('href', url);
+            link.setAttribute('download', `OTFlow-Backup-${todayStr}.json`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            markBackupCompleted();
+            showToast('สำรองข้อมูลไฟล์ JSON เรียบร้อยแล้ว', 'success');
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (!data || !Array.isArray(data.records)) {
+                        throw new Error('รูปแบบไฟล์ไม่ถูกต้อง');
+                    }
+
+                    if (typeof data.dailyWage === 'number' && data.dailyWage > 0) {
+                        document.getElementById('daily-wage').value = data.dailyWage;
+                        localStorage.setItem(WAGE_KEY, data.dailyWage);
+                    }
+
+                    records = data.records;
+                    saveRecords();
+                    updateLiveCalculation();
+                    renderApp();
+                    markBackupCompleted();
+                    showToast(`กู้คืนข้อมูลสำเร็จ (${records.length} รายการ)`, 'success');
+                } catch (err) {
+                    showToast('ไม่สามารถอ่านไฟล์สำรองได้ กรุณาเลือกไฟล์ JSON ที่ถูกต้อง', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
         }
 
         // --- 6. UI Rendering ---
         function formatThaiMonthYear(ymStr) {
             if (!ymStr) return 'ทั้งหมด';
-            const months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
             const [y, m] = ymStr.split('-').map(Number);
             return `${months[m - 1]} ${y + 543}`;
+        }
+
+        function getPeriodSummaryLabel() {
+            if (cutoffMode === 'all-time') return 'ทั้งหมดทุกงวด';
+            const monthLabel = formatThaiMonthYear(selectedMonth);
+            if (cutoffMode === 'first-half') return `งวด 1–15 ${monthLabel}`;
+            if (cutoffMode === 'second-half') return `งวด 16–สิ้นเดือน ${monthLabel}`;
+            return `ทั้งเดือน ${monthLabel}`;
         }
 
         function formatThaiDateShort(dateStr) {
@@ -816,21 +989,35 @@ Key Features & Layout:
             const filtered = getFilteredRecords();
             updateDashboardStats(filtered);
             renderTable(filtered);
-            lucide.createIcons();
+            updateQuickRepeatVisibility();
+        }
+
+        function updateQuickRepeatVisibility() {
+            const repeatBtn = document.getElementById('btn-quick-repeat');
+            if (records.length > 0) {
+                repeatBtn.classList.remove('hidden');
+                repeatBtn.classList.add('flex');
+            } else {
+                repeatBtn.classList.add('hidden');
+                repeatBtn.classList.remove('flex');
+            }
         }
 
         function updateDashboardStats(filtered) {
-            const baseSalary = getBaseSalary();
             const totalHours = filtered.reduce((sum, r) => sum + r.hours, 0);
             const totalOTAmount = filtered.reduce((sum, r) => sum + r.amount, 0);
             const sessionCount = filtered.length;
             const avgHours = sessionCount > 0 ? totalHours / sessionCount : 0;
-            const grandTotal = baseSalary + totalOTAmount;
 
-            // อัปเดตป้ายชื่อรอบเดือนบน Dashboard
-            document.getElementById('dashboard-period-label').textContent = showAllMonths
-                ? 'ทุกรายการทั้งหมด'
-                : formatThaiMonthYear(selectedMonth);
+            const workdayCount = filtered.filter(r => r.dayType !== 'holiday').length;
+            const holidayCount = filtered.filter(r => r.dayType === 'holiday').length;
+
+            // ยอดสะสมทั้งหมดทุกงวด (All-time)
+            const allTimeAmount = records.reduce((sum, r) => sum + r.amount, 0);
+            const allTimeHours = records.reduce((sum, r) => sum + r.hours, 0);
+            const allTimeCount = records.length;
+
+            document.getElementById('dashboard-period-label').textContent = getPeriodSummaryLabel();
 
             document.getElementById('stat-total-hours').textContent = totalHours.toFixed(1);
             document.getElementById('stat-avg-hours').textContent = avgHours.toFixed(1);
@@ -839,10 +1026,14 @@ Key Features & Layout:
                 maximumFractionDigits: 0
             });
             document.getElementById('stat-session-count').textContent = sessionCount;
-            document.getElementById('stat-grand-total').textContent = grandTotal.toLocaleString('th-TH', {
+            document.getElementById('stat-workday-count').textContent = workdayCount;
+            document.getElementById('stat-holiday-count').textContent = holidayCount;
+
+            document.getElementById('stat-alltime-amount').textContent = allTimeAmount.toLocaleString('th-TH', {
                 minimumFractionDigits: 0,
                 maximumFractionDigits: 0
             });
+            document.getElementById('stat-alltime-summary').textContent = `${allTimeCount} ครั้ง (${allTimeHours.toFixed(1)} ชม.)`;
         }
 
         function renderTable(filtered) {
@@ -858,16 +1049,23 @@ Key Features & Layout:
             emptyState.classList.add('hidden');
 
             tbody.innerHTML = filtered.map(item => {
-                // สีป้ายเรท OT
-                let rateBadgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
+                const isHoliday = item.dayType === 'holiday';
+                const dayTypeBadge = isHoliday
+                    ? '<span class="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">วันหยุด</span>'
+                    : '<span class="inline-block text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200/80">วันปกติ</span>';
+
+                let rateBadgeClass = 'bg-indigo-50 text-indigo-700 border-indigo-200';
                 if (item.rate === 2.0) rateBadgeClass = 'bg-sky-50 text-sky-700 border-sky-200';
                 if (item.rate === 3.0) rateBadgeClass = 'bg-purple-50 text-purple-700 border-purple-200';
 
                 return `
                     <tr class="hover:bg-slate-50/90 transition-colors group">
                         <td class="py-3.5 px-4 whitespace-nowrap">
-                            <div class="font-medium text-slate-900">${formatThaiDateShort(item.date)}</div>
-                            <div class="text-xs text-slate-500 font-mono">${item.startTime} - ${item.endTime}</div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-medium text-slate-900">${formatThaiDateShort(item.date)}</span>
+                                ${dayTypeBadge}
+                            </div>
+                            <div class="text-xs text-slate-500 font-mono mt-0.5">${item.startTime} - ${item.endTime}</div>
                         </td>
                         <td class="py-3.5 px-3 text-center whitespace-nowrap">
                             <div class="font-semibold text-slate-800">${item.hours.toFixed(1)} ชม.</div>
@@ -878,12 +1076,13 @@ Key Features & Layout:
                         <td class="py-3.5 px-3 text-right whitespace-nowrap">
                             <div class="font-bold text-emerald-600">+฿${item.amount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                         </td>
-                        <td class="py-3.5 px-4 max-w-[240px]">
+                        <td class="py-3.5 px-4 max-w-[200px]">
                             <p class="text-xs text-slate-600 line-clamp-2" title="${item.reason}">${item.reason}</p>
                         </td>
                         <td class="py-3.5 px-4 text-right whitespace-nowrap">
                             <button type="button" onclick="deleteRecord('${item.id}')" title="ลบรายการนี้" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                <!-- Trash SVG -->
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
                             </button>
                         </td>
                     </tr>
@@ -891,77 +1090,60 @@ Key Features & Layout:
             }).join('');
         }
 
-        function toggleSalaryBox() {
-            const box = document.getElementById('salary-config-box');
+        function toggleWageBox() {
+            const box = document.getElementById('wage-config-box');
             box.classList.toggle('hidden');
             if (!box.classList.contains('hidden')) {
-                document.getElementById('base-salary').focus();
+                document.getElementById('daily-wage').focus();
             }
         }
 
-        // --- 7. AI Prompt Tabs & Clipboard Copy ---
-        function switchPromptTab(key) {
-            activePromptKey = key;
-            document.querySelectorAll('.prompt-tab').forEach(tab => {
-                tab.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
-                tab.classList.add('text-slate-300');
-            });
-            const activeTab = document.getElementById(`tab-${key}`);
-            activeTab.classList.remove('text-slate-300');
-            activeTab.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+        // --- 7. Custom Modal & Toast Notification ---
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            pendingConfirmAction = onConfirm;
 
-            document.getElementById('prompt-badge').innerHTML = `<i data-lucide="terminal" class="w-3.5 h-3.5"></i><span>${aiPrompts[key].badge}</span>`;
-            document.getElementById('prompt-text').textContent = aiPrompts[key].content;
-            lucide.createIcons();
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            document.getElementById('confirm-ok-btn').onclick = function () {
+                closeConfirmModal();
+                if (typeof pendingConfirmAction === 'function') {
+                    pendingConfirmAction();
+                }
+            };
         }
 
-        function copyCurrentPrompt() {
-            const textToCopy = aiPrompts[activePromptKey].content;
-            const tempTextArea = document.createElement('textarea');
-            tempTextArea.value = textToCopy;
-            tempTextArea.style.position = 'fixed';
-            tempTextArea.style.left = '-9999px';
-            document.body.appendChild(tempTextArea);
-            tempTextArea.select();
-
-            try {
-                document.execCommand('copy');
-                const btnText = document.getElementById('copy-btn-text');
-                btnText.textContent = 'คัดลอกแล้ว!';
-                showToast('คัดลอก AI Prompt ลงคลิปบอร์ดเรียบร้อยแล้ว', 'success');
-                setTimeout(() => {
-                    btnText.textContent = 'Copy Prompt';
-                }, 2000);
-            } catch (err) {
-                showToast('ไม่สามารถคัดลอกข้อความได้', 'error');
-            } finally {
-                document.body.removeChild(tempTextArea);
-            }
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
         }
 
-        // --- 8. Custom Toast Notification ---
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
 
             let bgClass = 'bg-slate-800 text-white';
-            let iconName = 'info';
+            let iconSvg = '<svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>';
+
             if (type === 'success') {
                 bgClass = 'bg-emerald-600 text-white';
-                iconName = 'check-circle-2';
+                iconSvg = '<svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
             } else if (type === 'error') {
                 bgClass = 'bg-rose-600 text-white';
-                iconName = 'alert-circle';
+                iconSvg = '<svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>';
             } else if (type === 'warning') {
                 bgClass = 'bg-amber-500 text-white';
-                iconName = 'alert-triangle';
+                iconSvg = '<svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
             }
 
             toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-xs sm:text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
-            toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 flex-shrink-0"></i><span>${message}</span>`;
+            toast.innerHTML = `${iconSvg}<span>${message}</span>`;
 
             container.appendChild(toast);
-            lucide.createIcons();
 
             requestAnimationFrame(() => {
                 toast.classList.remove('translate-y-2', 'opacity-0');
@@ -974,4 +1156,4 @@ Key Features & Layout:
         }
     </script>
 </body>
-</html>
+</html>        
